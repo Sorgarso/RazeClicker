@@ -237,6 +237,7 @@ fn playback_card(ui: &mut Ui, s: &Arc<Settings>, w: f32, inner_h: f32, rec_on: &
         .clicked()
         {
             s.rec_track.lock().unwrap().clear();
+            crate::engine::recorder::autosave(s);
         }
     });
 }

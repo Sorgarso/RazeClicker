@@ -215,6 +215,7 @@ pub fn show(ui: &mut Ui, s: &Arc<Settings>, page: &mut Page) {
                                                 .clicked()
                                                 {
                                                     s.reset();
+                                                    crate::ui::toast::reset(ui.ctx());
                                                     lang_idx = 0;
                                                     autostart_on = false;
                                                     overlay = false;

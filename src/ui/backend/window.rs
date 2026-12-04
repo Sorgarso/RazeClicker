@@ -30,6 +30,13 @@ use crate::{
 const DRAG_QUIET: Duration = Duration::from_millis(120);
 const CLEAR: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
 const MAX_FPS: f32 = 60.0;
+const SAVE_DELAY: Duration = Duration::from_secs(1);
+const SAVE_RETRY_DELAY: Duration = Duration::from_secs(30);
+
+pub enum SaveEvent {
+    Saved,
+    Failed(String),
+}
 struct Gfx {
     window: Window,
     dx: Dx,
@@ -44,9 +51,50 @@ struct Host {
     last_frame: Instant,
     last_saved: Config,
     dirty_since: Option<Instant>,
+    pending_config: Option<Config>,
+    retry_at: Option<Instant>,
     applied_top: Option<bool>,
 }
+
+impl Host {
+    fn save_event(ctx: &egui::Context, event: SaveEvent) {
+        let toast = match event {
+            SaveEvent::Saved => crate::ui::toast::Toast::SettingsSaved,
+            SaveEvent::Failed(error) => {
+                eprintln!("Failed to save settings: {error}");
+                crate::ui::toast::Toast::SettingsSaveFailed
+            }
+        };
+        crate::ui::toast::push(ctx, toast);
+    }
+
+    fn save_pending(&mut self) {
+        let current = Config::from_settings(&self.st.settings);
+        if current == self.last_saved {
+            self.pending_config = None;
+            self.dirty_since = None;
+            return;
+        }
+        match config::save(&current) {
+            Ok(()) => {
+                self.last_saved = current;
+                self.pending_config = None;
+                self.dirty_since = None;
+                Self::save_event(&self.ctx, SaveEvent::Saved);
+            }
+            Err(error) => {
+                self.pending_config = Some(current);
+                self.dirty_since = Some(Instant::now());
+                Self::save_event(&self.ctx, SaveEvent::Failed(error.to_string()));
+            }
+        }
+    }
+}
 impl ApplicationHandler for Host {
+    fn exiting(&mut self, _el: &ActiveEventLoop) {
+        self.save_pending();
+    }
+
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.gfx.is_some() {
             return;
@@ -137,6 +185,8 @@ impl ApplicationHandler for Host {
             last_frame,
             last_saved,
             dirty_since,
+            pending_config,
+            retry_at,
             applied_top,
         } = self;
         let Some(g) = gfx.as_mut() else { return };
@@ -219,11 +269,46 @@ impl ApplicationHandler for Host {
                 g.window.request_redraw();
             }
 
+            let cur = Config::from_settings(&st.settings);
+            if cur == *last_saved {
+                *pending_config = None;
+                *dirty_since = None;
+                *retry_at = None;
+            } else {
+                if pending_config.as_ref() != Some(&cur) {
+                    *pending_config = Some(cur.clone());
+                    *dirty_since = Some(Instant::now());
+                }
+                if dirty_since.is_some_and(|t| t.elapsed() >= SAVE_DELAY)
+                    && retry_at.is_none_or(|t| Instant::now() >= t)
+                {
+                    match config::save(&cur) {
+                        Ok(()) => {
+                            *last_saved = cur;
+                            *pending_config = None;
+                            *dirty_since = None;
+                            *retry_at = None;
+                            Self::save_event(ctx, SaveEvent::Saved);
+                        }
+                        Err(error) => {
+                            if retry_at.is_none() {
+                                Self::save_event(ctx, SaveEvent::Failed(error.to_string()));
+                            }
+                            *retry_at = Some(Instant::now() + SAVE_RETRY_DELAY);
+                        }
+                    }
+                }
+            }
+
             let _min_frame = Duration::from_secs_f32(1.0 / MAX_FPS);
-            let delay = viewports
+            let mut delay = viewports
                 .get(&egui::ViewportId::ROOT)
                 .map(|v| v.repaint_delay)
                 .unwrap_or(Duration::MAX);
+            if let Some(since) = *dirty_since {
+                let due = (since + SAVE_DELAY).max(retry_at.unwrap_or(since));
+                delay = delay.min(due.saturating_duration_since(Instant::now()));
+            }
 
             if delay.is_zero() {
                 g.window.request_redraw();
@@ -243,21 +328,6 @@ impl ApplicationHandler for Host {
                 g.window.request_redraw();
             } else {
                 el.set_control_flow(ControlFlow::WaitUntil(next));
-            }
-            let cur = Config::from_settings(&st.settings);
-            if cur != *last_saved {
-                match *dirty_since {
-                    None => {
-                        *dirty_since = Some(Instant::now());
-                        ctx.request_repaint_after(Duration::from_secs(1));
-                    }
-                    Some(t) if t.elapsed() >= Duration::from_secs(1) => {
-                        config::save(&cur);
-                        *last_saved = cur;
-                        *dirty_since = None;
-                    }
-                    Some(_) => ctx.request_repaint_after(Duration::from_millis(300)),
-                }
             }
         }
 
@@ -286,6 +356,8 @@ pub fn run(settings: Arc<Settings>, updater: Arc<Updater>) {
         last_frame: Instant::now(),
         last_saved: settings_snapshot,
         dirty_since: None,
+        pending_config: None,
+        retry_at: None,
         applied_top: None,
     };
     event_loop.run_app(&mut host).expect("run");

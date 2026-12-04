@@ -97,4 +97,5 @@ pub fn draw(ui: &mut egui::Ui, st: &mut UiState) {
             changelog_dialog::changelog_dialog(ui, st);
             update_dialog::update_dialog(ui, status, st);
         });
+    crate::ui::toast::show(ui.ctx(), &st.settings);
 }

@@ -7,7 +7,7 @@ use std::time::Duration;
 const STRENGTH: f32 = 1.0;
 const SIZE: f32 = 1.0;
 const SPEED: f32 = 1.0;
-pub const PARTICLES: usize = 12;
+pub const PARTICLES: usize = 32;
 const FRAME_MS: u64 = 66;
 const IDLE_MS: u64 = 120;
 const CORNER: f32 = 20.0;
@@ -19,9 +19,7 @@ pub struct GpuParams {
     rect: [f32; 4],
     misc: [f32; 4],
     bg: [f32; 4],
-    ring_center: [f32; 4],
     glow: [[f32; 4]; 4],
-    ring: [[f32; 4]; 3],
     part: [[f32; 4]; PARTICLES],
 }
 
@@ -30,9 +28,7 @@ impl GpuParams {
         rect: [0.0; 4],
         misc: [0.0; 4],
         bg: [0.0; 4],
-        ring_center: [0.0; 4],
         glow: [[0.0; 4]; 4],
-        ring: [[0.0; 4]; 3],
         part: [[0.0; 4]; PARTICLES],
     };
 
@@ -108,18 +104,6 @@ fn fill(p: &mut GpuParams, r: Rect, t: f32, k: f32, vis: f32) {
             r, t, k, vis, 0.5, 1.0, 0.28, 0.06, 0.19, 0.13, 4.0, 380.0, 16.0,
         ), // orange
     ];
-
-    p.ring_center = [c.x, c.y - 20.0, 0.0, 0.0];
-    for i in 0..3 {
-        let ph = (t * 0.1 + i as f32 / 3.0).fract();
-        let fade = (1.0 - ph).powi(2);
-        p.ring[i] = [
-            70.0 + ph * 540.0,
-            a01((7.0 + 16.0 * k) * fade, vis),
-            0.0,
-            0.0,
-        ];
-    }
 
     let travel = h - 60.0;
     for i in 0..PARTICLES {

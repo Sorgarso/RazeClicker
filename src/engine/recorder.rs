@@ -4,7 +4,10 @@ use std::{
 };
 
 use crate::{
-    model::{recording::*, settings::Settings},
+    model::{
+        recording::{self, *},
+        settings::Settings,
+    },
     platform::windows::{
         hooks::{Event, InputEvent, MouseBtn},
         input,
@@ -24,7 +27,17 @@ pub fn begin_record(s: &Arc<Settings>) {
 pub fn stop_record(s: &Arc<Settings>) {
     if s.rec_state.load(Relaxed) == REC_RECORDING {
         s.rec_state.store(REC_IDLE, Relaxed);
+        autosave(s);
     }
+}
+
+pub fn autosave(s: &Arc<Settings>) {
+    let track = s.rec_track.lock().unwrap().clone();
+    std::thread::spawn(move || {
+        if let Err(e) = recording::save(&track) {
+            eprintln!("Failed to save recording: {e}");
+        }
+    });
 }
 
 pub fn stop_play(s: &Arc<Settings>) {

@@ -137,10 +137,19 @@ pub enum T {
     MadeSimpleSub,
     Support,
     GetInTouch,
+    ToastSaved,
+    ToastSaveFailed,
+    ToastReset,
 }
 pub fn tr(k: T) -> &'static str {
     use T::*;
     match (lang(), k) {
+        (Lang::En, ToastSaved) => "Settings saved",
+        (Lang::Ru, ToastSaved) => "Настройки сохранены",
+        (Lang::En, ToastSaveFailed) => "Could not save settings",
+        (Lang::Ru, ToastSaveFailed) => "Не удалось сохранить настройки",
+        (Lang::En, ToastReset) => "Settings reset",
+        (Lang::Ru, ToastReset) => "Настройки сброшены",
         (Lang::En, AboutEyebrow) => "Thoughtfully simple",
         (Lang::Ru, AboutEyebrow) => "Просто и продуманно",
         (Lang::En, AboutTitle) => "About Raze",

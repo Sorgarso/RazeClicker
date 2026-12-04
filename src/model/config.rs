@@ -120,7 +120,6 @@ impl Config {
 fn path() -> PathBuf {
     let mut p = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     p.push("RazeClicker");
-    let _ = std::fs::create_dir_all(&p);
     p.push("config.json");
     p
 }
@@ -132,12 +131,22 @@ pub fn load() -> Config {
         .unwrap_or_default()
 }
 
-pub fn save(c: &Config) {
-    println!("saving to {:?}", path());
-    if let Ok(s) = serde_json::to_string_pretty(c) {
-        let tmp = path().with_extension("tmp");
-        if std::fs::write(&tmp, s).is_ok() {
-            let _ = std::fs::rename(tmp, path());
-        }
+pub fn save(c: &Config) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let data = serde_json::to_vec_pretty(c).map_err(std::io::Error::other)?;
+    let target = path();
+    std::fs::create_dir_all(target.parent().unwrap())?;
+    let tmp = target.with_extension("tmp");
+    let result = (|| {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(&data)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp, &target)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
     }
+    result
 }

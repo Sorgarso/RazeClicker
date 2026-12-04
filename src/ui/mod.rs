@@ -8,6 +8,7 @@ pub mod pages;
 pub mod shell;
 pub mod state;
 pub mod theme;
+pub mod toast;
 
 use std::sync::Arc;
 

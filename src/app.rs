@@ -13,6 +13,7 @@ pub fn run() {
 
     let settings = Arc::new(Settings::new());
     config::load().apply(&settings);
+    *settings.rec_track.lock().unwrap() = crate::model::recording::load();
 
     let updater = Arc::new(Updater::new(runtime.handle().clone()));
 

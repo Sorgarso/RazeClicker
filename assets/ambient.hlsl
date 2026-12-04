@@ -1,13 +1,11 @@
-#define PARTICLES 12
+#define PARTICLES 32
 
 cbuffer C : register(b0)
 {
     float4 rect;
     float4 misc;
     float4 bgc;
-    float4 ringc;
     float4 glow[4];
-    float4 ring[3];
     float4 part[PARTICLES];
 };
 
@@ -53,14 +51,6 @@ float4 ps_main(float4 sv : SV_Position) : SV_Target
     {
         float d = length(p - glow[g].xy);
         col = over(col, gc[g], glow[g].w * falloff(d, glow[g].z));
-    }
-
-    float dc = length(p - ringc.xy);
-    [unroll]
-    for (int r = 0; r < 3; r++)
-    {
-        float cov = saturate((0.6 - abs(dc - ring[r].x)) / aa + 0.5); // толщина 1.2
-        col = over(col, PINK, ring[r].y * cov);
     }
 
     [unroll]

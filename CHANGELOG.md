@@ -2,6 +2,13 @@
 
 All notable changes to RazeClicker are documented here.
 
+## [2.3.2] - 2026-12-04
+
+### Added
+- Added autosave for the Recorder: the recorded track is now saved automatically when recording stops and restored on the next launch.
+
+---
+
 ## [2.3.1] - 2026-11-22
 
 ### Added
